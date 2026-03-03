@@ -1,0 +1,56 @@
+---
+title: Client
+description: HTTP client for the permissions API.
+---
+
+## When to use
+
+Use the client when:
+- **Frontend** — Your React/Vue/Svelte app calls the permissions API to check access before rendering UI
+- **BFF** — Your backend-for-frontend calls the permissions service
+- **Microservices** — One service delegates permission checks to another
+
+**Alternative**: If your app and permissions run in the same process, use `engine.evaluate` directly. The client is for HTTP-based access.
+
+## Installation
+
+```bash
+bun add @better-permission/client
+```
+
+## Setup
+
+```ts
+import { createBetterPermissionClient } from "@better-permission/client";
+
+const client = createBetterPermissionClient({
+  baseURL: "http://localhost/api",
+  getHeaders: () => ({ Authorization: `Bearer ${token}` }),
+});
+```
+
+| Option | Description |
+|--------|-------------|
+| `baseURL` | Base URL of your API (e.g. `http://localhost:3000/api`) |
+| `getHeaders` | Optional. Returns headers for each request (e.g. auth token) |
+
+## API
+
+### List actions
+
+```ts
+const { actions } = await client.actions.list();
+// actions: string[]
+```
+
+### Evaluate
+
+```ts
+const result = await client.evaluate("user:delete", {
+  user: { id: "u1", roles: ["admin"] },
+  resource: { id: "post-1", ownerId: "u2" },
+});
+// result: { allowed: boolean, reason?: string, detail?: object }
+```
+
+The client sends `POST /permissions/evaluate` with `{ action, context }`. The handler merges `context` with auth context from the request.

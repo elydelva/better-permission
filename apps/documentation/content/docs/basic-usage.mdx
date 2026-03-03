@@ -1,0 +1,115 @@
+---
+title: Basic Usage
+description: Define actions and evaluate permissions — programmatic and HTTP.
+icon: Play
+---
+
+## Overview
+
+better-permission works in two modes:
+
+1. **Programmatic** — Call `engine.evaluate(action, context)` in your server code (e.g. before deleting a user).
+2. **HTTP** — Use the handler to expose `POST /permissions/evaluate` for frontends or other services.
+
+Both use the same engine and conditions. The handler simply parses the request and injects context via `getAuthContext`.
+
+## Define actions
+
+Actions are defined at engine creation. Each action has a **condition function** that receives the context and returns `{ allowed: boolean; reason?: string; detail?: object }`.
+
+```ts
+import { betterPermission } from "@better-permission/core";
+
+const engine = betterPermission({
+  actions: {
+    "user:delete": (ctx) => ({
+      allowed: ctx.user?.roles?.includes("admin") ?? false,
+      reason: ctx.user?.roles?.includes("admin") ? "admin" : "forbidden",
+    }),
+    "post:edit": (ctx) => ({
+      allowed: ctx.user?.id === ctx.resource?.authorId,
+      reason: "owner",
+    }),
+    "user:read": () => ({ allowed: true, reason: "public" }),
+  },
+});
+```
+
+**When to define actions**: At engine creation. Use a naming convention like `resource:action` (e.g. `user:delete`, `post:edit`).
+
+## Evaluate programmatically
+
+Call `evaluate` before performing an action. Use the result to allow or deny.
+
+```ts
+const result = await engine.evaluate("user:delete", {
+  user: { id: "u1", roles: ["admin"] },
+});
+
+if (result.allowed) {
+  await deleteUser(userId);
+} else {
+  throw new PermissionDeniedError(result.reason);
+}
+```
+
+**Context merging**: When using the HTTP handler, the body's `context` is merged with `getAuthContext(req)`. The merged context is what the condition receives. For programmatic calls, you pass the full context yourself.
+
+## HTTP API
+
+When using a handler, the API exposes:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/permissions/actions` | List registered actions |
+| `POST` | `/permissions/evaluate` | Evaluate an action |
+
+**Request body for evaluate**:
+
+```json
+{
+  "action": "user:delete",
+  "context": { "user": { "id": "u1", "roles": ["admin"] } }
+}
+```
+
+If `getAuthContext` returns `{ user: { id: "u1", roles: ["admin"] } }`, you can send `context: {}` and the auth context will be merged automatically.
+
+**Response**:
+
+```json
+{ "allowed": true, "reason": "admin" }
+```
+
+or
+
+```json
+{ "allowed": false, "reason": "forbidden", "detail": {} }
+```
+
+## Add actions at runtime
+
+You can add actions after engine creation:
+
+```ts
+engine.addAction("custom:action", (ctx) => ({
+  allowed: ctx.user?.id !== undefined,
+  reason: "authenticated",
+}));
+```
+
+**Use case**: Dynamic actions from a database, or plugins that register actions.
+
+## Evaluation flow
+
+1. **Plugins** run first (by priority, highest first). If a plugin returns a result (non-null), that result is returned immediately.
+2. **Core condition** runs if all plugins return null. The action's condition function is called with the context.
+3. **Action not found** — If the action is not registered, `evaluate` throws `ActionNotFoundError`.
+
+See [Plugins](/docs/plugins) for role, whitelist, ownership, etc.
+
+## Next steps
+
+- [Context](/docs/context) — Permission context and injection
+- [Plugins](/docs/plugins) — Role, whitelist, ownership
+- [Client](/docs/client) — HTTP client for frontends

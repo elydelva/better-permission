@@ -1,0 +1,55 @@
+---
+title: Introduction
+description: Headless TypeScript permission engine — actions, conditions, context injection. Interface-first like Better Auth.
+icon: BookOpen
+---
+
+
+## What is better-permission?
+
+better-permission is a **headless permission engine** for TypeScript/JavaScript applications. It lets you define **actions** (e.g. `user:delete`, `post:edit`) and **conditions** (functions that return allow/deny) without coupling to a specific framework or database.
+
+**Use it when** you need to:
+- Check if a user can perform an action before executing it
+- Centralize permission logic instead of scattering `if (user.role === "admin")` everywhere
+- Support multiple strategies: roles, ownership, whitelist, delegation, etc.
+- Expose permissions via HTTP for frontends or microservices
+
+## Features
+
+| Feature | Description |
+|---------|-------------|
+| **Actions** | Define actions with TypeScript condition functions — full control, no DSL |
+| **Context** | Server-side context injection via handler (user, roles, resource, etc.) |
+| **Plugins** | Role-based, whitelist, ownership, audit, rate-limit — compose as needed |
+| **Adapters** | In-memory for dev/tests, Drizzle for persistence (whitelist, etc.) |
+| **Client** | HTTP client for permissions API, fully typed for frontends |
+| **Handlers** | Express, Hono, Next.js — mount the API in your stack |
+
+## How it works
+
+1. **Define actions** at engine creation: each action has a condition `(ctx) => { allowed, reason }`.
+2. **Inject context** via your handler's `getAuthContext`: user, roles, resource — whatever your auth layer provides.
+3. **Evaluate** by calling `engine.evaluate(action, context)` or `POST /permissions/evaluate`.
+4. **Plugins** run before the core condition: role plugin allows if user has role, whitelist allows if user is whitelisted, etc. First non-null result wins.
+
+## Core principles
+
+- **Pure core** — The core has no knowledge of Express, Hono, or Drizzle. It works exclusively with **TypeScript interfaces** that you inject via config.
+- **addAction + condition** — Define actions with `(ctx) => { allowed, reason }` functions. No magic, no DSL.
+- **Context injection** — Handlers provide `getAuthContext` to inject user/roles from your auth layer. The core never touches HTTP.
+- **Plugin pipeline** — Evaluators run by priority (highest first). Plugins return a result or `null` to continue. Core condition runs last.
+
+## Runtime support
+
+Works on Node.js 18+, Bun, Deno, Edge runtimes, and workers.
+
+## Next steps
+
+- [Comparison](/docs/comparison) — See how better-permission compares to alternatives
+- [Installation](/docs/installation) — Install and mount the handler in your project
+- [Basic Usage](/docs/basic-usage) — Define actions and evaluate permissions
+- [Actions](/docs/actions) — Action structure and conditions
+- [Evaluation](/docs/evaluation) — Plugin pipeline and flow
+- [Context](/docs/context) — Permission context and server-side injection
+- [Plugins](/docs/plugins) — Role, whitelist, ownership, and more

@@ -1,0 +1,66 @@
+---
+title: Hierarchy Plugin
+description: Role hierarchy — expand inherited roles before evaluation.
+---
+
+## When to use
+
+Use the hierarchy plugin when:
+- **Role inheritance** — Moderator should have all user permissions, admin all moderator + user
+- **Avoid duplication** — Don't list `["user", "moderator"]` for every action moderators can do
+- **Centralized hierarchy** — Define inheritance once; role plugin uses expanded roles
+
+**Example**: `moderator` inherits `user`. A user with `moderator` can do everything `user` can, plus moderator-only actions.
+
+## How it works
+
+1. Uses `onBeforeEvaluate` hook to run **before** any evaluator.
+2. Expands `context.user.roles` by adding inherited roles (e.g. `["moderator"]` → `["moderator", "user"]`).
+3. Other plugins (e.g. role) see the expanded roles and evaluate normally.
+4. **Must be registered before** plugin-role so role checks see expanded roles.
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-hierarchy @better-permission/plugin-role
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createHierarchyPlugin } from "@better-permission/plugin-hierarchy";
+import { createRolePlugin } from "@better-permission/plugin-role";
+
+const engine = betterPermission({
+  actions: { "post:edit": () => ({ allowed: false }) },
+  plugins: [
+    createHierarchyPlugin({
+      admin: [],
+      moderator: ["user"],
+      user: [],
+    }),
+    createRolePlugin({ "post:edit": ["moderator", "admin"] }),
+  ],
+});
+
+// moderator inherits user; user with moderator role can edit
+await engine.evaluate("post:edit", {
+  user: { id: "u1", roles: ["moderator"] },
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `hierarchy` | Record&lt;string, string[]&gt; | Role → array of inherited roles |
+
+## Order matters
+
+Register `createHierarchyPlugin` **before** `createRolePlugin`. The hierarchy plugin runs in `onBeforeEvaluate` and mutates context; the role plugin runs as an evaluator and reads the expanded roles.
+
+## Next steps
+
+- [plugin-role](/docs/plugins/index#quick-start-role-plugin) — Role-based evaluation
+- [Context](/docs/context) — How `user.roles` is used

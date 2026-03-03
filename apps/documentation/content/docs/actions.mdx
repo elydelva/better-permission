@@ -1,0 +1,69 @@
+---
+title: Actions
+description: Defining and registering actions — structure, condition, addAction.
+icon: Shield
+---
+
+## What is an action?
+
+An **action** is a named permission (e.g. `user:delete`, `post:edit`). Each action has a **condition function** that receives the context and returns whether the action is allowed or denied.
+
+Actions are the core abstraction: you define what can be done, and the conditions decide who can do it.
+
+## Action condition
+
+Each action has a condition:
+
+```ts
+(ctx: PermissionContext) => EvaluationResult | Promise<EvaluationResult>
+```
+
+```ts
+interface EvaluationResult {
+  allowed: boolean;
+  reason?: string;
+  detail?: Record<string, unknown>;
+}
+```
+
+- **allowed** — `true` to allow, `false` to deny
+- **reason** — Optional string (e.g. `"admin"`, `"owner"`, `"forbidden"`) for debugging and UI
+- **detail** — Optional object for extra info (e.g. `{ used: 5, max: 10 }` for quota)
+
+## Defining actions
+
+At engine creation:
+
+```ts
+betterPermission({
+  actions: {
+    "user:delete": (ctx) => ({
+      allowed: ctx.user?.roles?.includes("admin") ?? false,
+      reason: "admin",
+    }),
+    "post:edit": (ctx) => ({
+      allowed: ctx.user?.id === ctx.resource?.authorId,
+      reason: "owner",
+    }),
+  },
+});
+```
+
+At runtime:
+
+```ts
+engine.addAction("custom:action", (ctx) => ({
+  allowed: ctx.user?.id !== undefined,
+  reason: "authenticated",
+}));
+```
+
+## Naming convention
+
+Use `resource:action` (e.g. `user:delete`, `post:edit`, `org:admin`). This keeps actions organized and makes it easy to map to REST routes or RPC methods.
+
+## Next steps
+
+- [Evaluation](/docs/evaluation) — How the pipeline runs (plugins, core condition)
+- [Plugins](/docs/plugins) — Role, whitelist, ownership, and more
+- [Basic Usage](/docs/basic-usage) — Evaluate actions

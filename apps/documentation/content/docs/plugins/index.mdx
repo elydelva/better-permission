@@ -1,0 +1,81 @@
+---
+title: Plugins
+description: Extend the engine with role, whitelist, scope, audit, and custom evaluators.
+---
+
+## What are plugins?
+
+**Plugins** extend the engine with reusable permission logic. They run **before** the core condition and can:
+- **Allow** — Return `{ allowed: true, reason: "..." }` to short-circuit
+- **Deny** — Return `{ allowed: false, reason: "..." }` to short-circuit
+- **Continue** — Return `null` to let the next evaluator or core condition run
+
+Plugins can also add **hooks** (onBeforeEvaluate, onAfterEvaluate), **routes** (e.g. devtools), and **services** (e.g. dryRun).
+
+## When to use plugins
+
+Use plugins when you need:
+- **Role-based** — User has role X → allow (plugin-role)
+- **Case-by-case** — Admin whitelists specific users for specific actions (plugin-whitelist)
+- **Ownership** — User owns the resource → allow (plugin-ownership)
+- **Hierarchy** — Moderator inherits user permissions (plugin-hierarchy)
+- **Rate limiting** — Limit evaluations per user/action (plugin-rate-limit)
+- **Audit** — Log every evaluation (plugin-audit)
+
+Combine multiple plugins. They compose: role + ownership + whitelist can all apply to the same action.
+
+## Available plugins
+
+| Plugin | When to use |
+|--------|-------------|
+| [plugin-scope](/docs/plugins/scope) | Permissions within org/tenant |
+| [plugin-hierarchy](/docs/plugins/hierarchy) | Role hierarchy (moderator inherits user) |
+| [plugin-rate-limit](/docs/plugins/rate-limit) | Rate limit evaluations per user/action |
+| [plugin-schedule](/docs/plugins/schedule) | Time-window restrictions |
+| [plugin-quota](/docs/plugins/quota) | Usage quota per period (e.g. 100 exports/month) |
+| [plugin-group](/docs/plugins/group) | Allow if user in required group |
+| [plugin-flagging](/docs/plugins/flagging) | Feature-flag gate |
+| [plugin-breakglass](/docs/plugins/breakglass) | Super-admin bypass with justification |
+| [plugin-devtools](/docs/plugins/devtools) | Routes for simulate and explain |
+| [plugin-delegation](/docs/plugins/delegation) | Delegate permissions to another user |
+| [plugin-impersonation](/docs/plugins/impersonation) | Validate admin impersonation |
+| [plugin-audit](/docs/plugins/audit) | Log every evaluation |
+
+## Quick start: role plugin
+
+The role plugin is the most common. It allows an action if the user has one of the required roles:
+
+```ts
+import { createRolePlugin } from "@better-permission/plugin-role";
+
+betterPermission({
+  actions: { "user:delete": () => ({ allowed: false }) },
+  plugins: [
+    createRolePlugin({
+      "user:delete": ["admin"],
+      "user:edit": ["admin", "moderator"],
+    }),
+  ],
+});
+```
+
+## Quick start: whitelist plugin
+
+For case-by-case overrides (e.g. beta testers), use the whitelist plugin with a store:
+
+```ts
+import { createInMemoryWhitelistStore } from "@better-permission/adapter-memory";
+import { createWhitelistPlugin } from "@better-permission/plugin-whitelist";
+
+const store = createInMemoryWhitelistStore();
+await store.add("u1", "user:delete");
+
+betterPermission({
+  actions: { "user:delete": () => ({ allowed: false }) },
+  plugins: [createWhitelistPlugin({ store })],
+});
+```
+
+## Plugin order
+
+Plugins with **hooks** (e.g. hierarchy) run before evaluators. **Evaluators** are sorted by priority (highest first). The hierarchy plugin uses `onBeforeEvaluate` to expand roles, so it must be registered before the role plugin. Order in the `plugins` array does not affect evaluator priority — each plugin declares its own priority.

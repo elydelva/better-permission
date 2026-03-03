@@ -1,0 +1,70 @@
+---
+title: Audit Plugin
+description: Log each permission evaluation for compliance and debugging.
+---
+
+## When to use
+
+Use the audit plugin when:
+- **Compliance** — Log who tried what, when, and the result (SOC2, GDPR)
+- **Debugging** — Trace why a permission was allowed or denied
+- **Analytics** — Understand permission usage patterns
+
+The plugin does not affect the evaluation result — it only records it.
+
+## How it works
+
+1. Runs as an `onAfterEvaluate` hook (or similar) to capture the final result.
+2. Appends an entry to the store: `{ action, context, result, timestamp }`.
+3. Evaluation result is unchanged; the plugin is fire-and-forget for logging.
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-audit
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createAuditPlugin, createInMemoryAuditStore } from "@better-permission/plugin-audit";
+
+const store = createInMemoryAuditStore();
+
+const engine = betterPermission({
+  actions: { "user:delete": () => ({ allowed: false }) },
+  plugins: [createAuditPlugin(store)],
+});
+```
+
+## AuditStore interface
+
+The plugin requires an `AuditStore` with `append(entry)`:
+
+```ts
+interface AuditStore {
+  append(entry: AuditEntry): Promise<void>;
+}
+
+interface AuditEntry {
+  action: string;
+  context: PermissionContext;
+  result: EvaluationResult;
+  timestamp: Date;
+}
+```
+
+## In-memory store
+
+For development and tests:
+
+```ts
+import { createInMemoryAuditStore } from "@better-permission/plugin-audit";
+
+const store = createInMemoryAuditStore();
+```
+
+## Production store
+
+For production, implement `AuditStore` with your database (Drizzle, Prisma, etc.). Append each entry asynchronously to avoid blocking evaluation. Consider batching or a queue for high throughput.

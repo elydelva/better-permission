@@ -1,0 +1,44 @@
+---
+title: Evaluation
+description: How permissions are evaluated — plugin pipeline, evaluators, and flow.
+icon: Zap
+---
+
+## Evaluation flow
+
+Evaluation runs through a pipeline:
+
+1. **Hooks** (onBeforeEvaluate) — Plugins can mutate context (e.g. hierarchy expands roles)
+2. **Evaluators** (plugins) — Sorted by priority (highest first). First non-null result wins
+3. **Core condition** — If all evaluators return `null`, the action's condition function runs
+4. **Action not found** — If the action is not registered, `evaluate` throws `ActionNotFoundError` (404 when using the HTTP handler)
+
+## Evaluator pipeline
+
+Plugins add **evaluators** that run before the core condition. Example: `plugin-role` has an evaluator (priority 100) that checks if the user has the required role. If yes, it returns `{ allowed: true, reason: "role" }`. If no, it returns `null` and the next evaluator or core condition runs.
+
+This allows composition: role plugin + ownership plugin + whitelist plugin can all contribute without the core knowing about them.
+
+## EvaluationResult
+
+```ts
+interface EvaluationResult {
+  allowed: boolean;
+  reason?: string;
+  detail?: Record<string, unknown>;
+}
+```
+
+- **allowed** — `true` to allow, `false` to deny
+- **reason** — Optional string (e.g. `"admin"`, `"owner"`, `"forbidden"`) for debugging and UI
+- **detail** — Optional object for extra info (e.g. `{ used: 5, max: 10 }` for quota)
+
+## When to use core condition vs plugins
+
+- **Core condition** — Custom logic specific to your app (e.g. `ctx.user?.id === ctx.resource?.authorId`).
+- **Plugins** — Reusable patterns: role-based, whitelist, ownership, rate-limit, etc. Use plugins when they fit, and keep the core condition for the rest.
+
+## Next steps
+
+- [Actions](/docs/actions) — Define actions and conditions
+- [Plugins](/docs/plugins) — Role, whitelist, ownership, and more

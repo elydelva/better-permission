@@ -1,0 +1,58 @@
+---
+title: Schedule Plugin
+description: Time-window restrictions for actions.
+---
+
+## When to use
+
+Use the schedule plugin when:
+- **Maintenance windows** — Disable certain actions during maintenance (e.g. no exports 2am–4am)
+- **Campaigns** — Action is only allowed during a date range (e.g. promo 2025-01-01 to 2025-12-31)
+- **Business hours** — Restrict actions to specific times (e.g. 09:00–18:00)
+
+## How it works
+
+1. You define rules: `{ action, from?, to?, timezone? }`.
+2. At evaluation, the plugin checks if the current time (in the given timezone) is within the window.
+3. Outside window → `{ allowed: false, reason: "schedule" }`.
+4. Inside window → returns `null` (continues to next evaluator).
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-schedule
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createSchedulePlugin } from "@better-permission/plugin-schedule";
+
+const engine = betterPermission({
+  actions: { "export:data": () => ({ allowed: false }) },
+  plugins: [
+    createSchedulePlugin([
+      {
+        action: "export:data",
+        from: "2025-01-01",
+        to: "2025-12-31",
+        timezone: "Europe/Paris",
+      },
+    ]),
+  ],
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `rules` | ScheduleRule[] | `{ action, from?, to?, timezone? }[]` |
+
+## Date/time format
+
+- **Date only**: `"2025-01-01"` — valid from midnight that day
+- **Time only**: `"09:00"` — valid from 9am (daily)
+- **Both**: `"2025-01-01T09:00"` — valid from that date and time
+- **timezone**: Optional. Defaults to `UTC` if omitted.

@@ -1,0 +1,58 @@
+---
+title: Memory Adapter
+description: In-memory WhitelistStore — volatile, zero deps. Use for tests or development.
+---
+
+## When to use
+
+Use the in-memory adapter when:
+- **Developing** — No database setup required
+- **Testing** — Fast, isolated, no cleanup needed between tests
+- **E2E** — Single-process tests with full CRUD
+
+**Do not use in production** — Data is lost on restart and not shared across instances.
+
+## Installation
+
+```bash
+bun add @better-permission/adapter-memory @better-permission/plugin-whitelist
+```
+
+## Usage
+
+Create the store and pass it to the whitelist plugin:
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createInMemoryWhitelistStore } from "@better-permission/adapter-memory";
+import { createWhitelistPlugin } from "@better-permission/plugin-whitelist";
+
+const store = createInMemoryWhitelistStore();
+
+// Add entries (e.g. from a seed script or admin UI)
+await store.add("u1", "user:delete");
+await store.add("u2", "post:edit");
+
+const engine = betterPermission({
+  actions: {
+    "user:delete": () => ({ allowed: false }),
+    "post:edit": () => ({ allowed: false }),
+  },
+  plugins: [createWhitelistPlugin({ store })],
+});
+```
+
+The whitelist plugin checks `store.has(userId, action)` before the core condition. If the user is whitelisted, it allows immediately.
+
+## API
+
+| Method | Signature | Description |
+|--------|-----------|-------------|
+| `has` | `(userId, action, context?) => Promise<boolean>` | Check if user is whitelisted for action |
+| `add` | `(userId, action) => Promise<void>` | Add whitelist entry |
+| `remove` | `(userId, action) => Promise<void>` | Remove whitelist entry |
+| `list` | `(userId?) => Promise<Array<{userId, action}>>` | List entries, optionally filtered by userId |
+
+## Conformance
+
+The memory adapter implements the `WhitelistStore` interface. Use the [conformance suite](https://github.com/elydelva/better-permission/tree/main/packages/conformance) to verify custom adapters.

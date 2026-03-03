@@ -1,0 +1,39 @@
+{
+  "name": "@better-permission/plugin-devtools",
+  "version": "0.0.2",
+  "description": "Devtools plugin for better-permission (simulate, explain)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elydelva/better-permission",
+    "directory": "packages/plugin-devtools"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@better-agnostic/handler": "^0.0.3",
+    "@better-permission/core": "workspace:*",
+    "@better-permission/types": "workspace:*",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

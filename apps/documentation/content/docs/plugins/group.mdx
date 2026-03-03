@@ -1,0 +1,62 @@
+---
+title: Group Plugin
+description: Group-based permissions — allow if user is in required group.
+---
+
+## When to use
+
+Use the group plugin when:
+- **Team/group membership** — User can edit team X only if they're in team X
+- **Project access** — User can view project Y only if they're in project Y's group
+- **Flexible membership** — Groups are dynamic (user joins/leaves); roles are more static
+
+**Difference from role**: Roles are global (admin, moderator). Groups are scoped (team-a, project-b). A user can be in many groups.
+
+## How it works
+
+1. You define rules: `{ "action": ["group-a", "group-b"] }` — user needs at least one of these groups.
+2. The plugin calls `getGroups(ctx)` to get the user's groups (default: `ctx.user.groups`).
+3. If user has at least one required group → allows.
+4. Otherwise → returns `null` (continues to next evaluator).
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-group
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createGroupPlugin } from "@better-permission/plugin-group";
+
+const engine = betterPermission({
+  actions: { "team:edit": () => ({ allowed: false }) },
+  plugins: [
+    createGroupPlugin({
+      rules: { "team:edit": ["team-a", "team-b"] },
+      getGroups: (ctx) => ctx.user?.groups ?? [],
+    }),
+  ],
+});
+
+await engine.evaluate("team:edit", {
+  user: { id: "u1", groups: ["team-a"] },
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `rules` | Record&lt;string, string[]&gt; | action → required group IDs (user needs at least one) |
+| `getGroups` | (ctx) => string[] \| Promise&lt;string[]&gt; | Default: ctx.user.groups |
+
+## Context shape
+
+Ensure `context.user.groups` is populated (or provide a custom `getGroups`). When using the HTTP handler, pass `groups` in the context:
+
+```ts
+{ "action": "team:edit", "context": { "user": { "id": "u1", "groups": ["team-a"] } } }
+```

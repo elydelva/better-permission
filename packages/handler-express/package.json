@@ -1,0 +1,43 @@
+{
+  "name": "@better-permission/handler-express",
+  "version": "0.0.2",
+  "description": "Express handler for better-permission",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elydelva/better-permission",
+    "directory": "packages/handler-express"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@better-agnostic/handler-express": "^0.0.3",
+    "@better-permission/core": "workspace:*",
+    "@better-permission/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "express": ">=4.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "express": "^4.21.0",
+    "typescript": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

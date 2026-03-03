@@ -1,0 +1,66 @@
+---
+title: Flagging Plugin
+description: Feature-flag gate — allow only if flag is active.
+---
+
+## When to use
+
+Use the flagging plugin when:
+- **Feature flags** — Action is gated by a feature flag (e.g. beta feature)
+- **Gradual rollout** — Enable action for a subset of users via your flag system
+- **Kill switch** — Disable an action globally by turning off the flag
+
+**Integration**: Use your existing feature-flag system (LaunchDarkly, Unleash, custom) in the `evaluator` function.
+
+## How it works
+
+1. You define `gates`: action → flagKey mapping.
+2. At evaluation, the plugin calls `evaluator(flagKey, context)`.
+3. If flag is inactive (false) → `{ allowed: false, reason: "flag" }`.
+4. If flag is active (true) → returns `null` (continues to next evaluator).
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-flagging
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createFlaggingPlugin } from "@better-permission/plugin-flagging";
+
+const engine = betterPermission({
+  actions: { "beta:feature": () => ({ allowed: false }) },
+  plugins: [
+    createFlaggingPlugin({
+      evaluator: async (flagKey, context) => {
+        // Integrate with feature flags or custom logic
+        return flagKey === "beta-feature";
+      },
+      gates: { "beta:feature": "beta-feature" },
+    }),
+  ],
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `evaluator` | (flagKey, context) => boolean \| Promise&lt;boolean&gt; | Whether the flag is active |
+| `gates` | Record&lt;string, string&gt; | action → flagKey mapping |
+
+## Integrating with a flag service
+
+```ts
+import { getFlag } from "./my-flag-service";
+
+createFlaggingPlugin({
+  evaluator: async (flagKey, context) => {
+    return await getFlag(flagKey, context.user?.id);
+  },
+  gates: { "beta:feature": "beta-feature" },
+});
+```

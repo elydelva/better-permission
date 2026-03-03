@@ -1,0 +1,73 @@
+---
+title: Breakglass Plugin
+description: Super-admin bypass with justification and audit.
+---
+
+## When to use
+
+Use the breakglass plugin when:
+- **Emergency override** — Super-admins can bypass restrictions with a justification (e.g. "Emergency fix for customer X")
+- **Audit trail** — Every bypass is recorded (who, what, when, why)
+- **Compliance** — Justification is required; no silent bypasses
+
+**Typical flow**: Normal path denies → super-admin passes `breakglass: { justification }` → plugin allows and records.
+
+## How it works
+
+1. Only users for whom `isSuperAdmin(ctx)` returns true can use breakglass.
+2. If `context.breakglass.justification` is present and user is super-admin → allows and records to store.
+3. Record includes: userId, action, justification, expiresAt (optional TTL).
+4. If not super-admin or no justification → returns `null` (continues to next evaluator).
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-breakglass
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import {
+  createBreakglassPlugin,
+  createInMemoryBreakglassStore,
+} from "@better-permission/plugin-breakglass";
+
+const store = createInMemoryBreakglassStore();
+const engine = betterPermission({
+  actions: { "admin:delete": () => ({ allowed: false }) },
+  plugins: [
+    createBreakglassPlugin({
+      isSuperAdmin: (ctx) => ctx.user?.roles?.includes("superadmin") ?? false,
+      store,
+      ttlMs: 3600_000,
+    }),
+  ],
+});
+
+await engine.evaluate("admin:delete", {
+  user: { id: "u1", roles: ["superadmin"] },
+  breakglass: { justification: "Emergency fix" },
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `isSuperAdmin` | (ctx) => boolean | Whether caller can use breakglass |
+| `store` | BreakglassStore | `record(userId, action, justification, expiresAt)` |
+| `ttlMs` | number | Bypass validity in ms (default: 1h) |
+
+## Passing breakglass in HTTP requests
+
+When using the handler, pass `breakglass` in the context:
+
+```ts
+{ "action": "admin:delete", "context": { "user": {...}, "breakglass": { "justification": "Emergency fix" } } }
+```
+
+## Production store
+
+`createInMemoryBreakglassStore` is for dev/tests. For production, implement `BreakglassStore` with your database for audit persistence.

@@ -1,0 +1,80 @@
+---
+title: Impersonation Plugin
+description: Validate that only admins can impersonate users.
+---
+
+## When to use
+
+Use the impersonation plugin when:
+- **Support impersonation** — Admin views the app as a user to debug issues
+- **Security** — Ensure only authorized admins can impersonate
+- **Audit** — Context includes `impersonatedBy` and `realUser` for logging
+
+**Difference from delegation**: Delegation = user B acts *with* user A's permissions. Impersonation = admin views the app *as* user A (target). The target user's permissions apply; the plugin only validates that the *caller* (realUser) is allowed to impersonate.
+
+## How it works
+
+1. If `context.impersonatedBy` is set, the plugin validates the impersonation.
+2. If `context.realUser` is missing → deny (caller identity unknown).
+3. If `allowImpersonation(realUser)` returns false → deny.
+4. Otherwise → continue evaluation. The engine evaluates with `context.user` (the target). The plugin does not swap; it only validates.
+
+## Handler convention
+
+When an admin impersonates a user, your auth/handler layer should set:
+
+- `context.user` = target user (the impersonated)
+- `context.impersonatedBy` = admin ID (who is impersonating)
+- `context.realUser` = actual caller (the admin)
+
+The plugin checks that `realUser` is allowed to impersonate. Evaluation uses `user` (the target).
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-impersonation
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createImpersonationPlugin } from "@better-permission/plugin-impersonation";
+
+const engine = betterPermission({
+  actions: { "user:read": () => ({ allowed: true }) },
+  plugins: [
+    createImpersonationPlugin({
+      allowImpersonation: (ctx) => ctx.user?.roles?.includes("admin") ?? false,
+    }),
+  ],
+});
+
+// Handler convention: user = target, impersonatedBy = adminId, realUser = actual caller
+await engine.evaluate("user:read", {
+  user: { id: "target", roles: ["user"] },
+  impersonatedBy: "admin-id",
+  realUser: { id: "admin-id", roles: ["admin"] },
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `allowImpersonation` | (ctx) => boolean | Whether the real caller can impersonate. Receives context with `realUser`. |
+
+## Passing impersonation in HTTP requests
+
+When using the handler, pass `impersonatedBy` and `realUser` in the context:
+
+```ts
+{
+  "action": "user:read",
+  "context": {
+    "user": { "id": "target", "roles": ["user"] },
+    "impersonatedBy": "admin-id",
+    "realUser": { "id": "admin-id", "roles": ["admin"] }
+  }
+}
+```

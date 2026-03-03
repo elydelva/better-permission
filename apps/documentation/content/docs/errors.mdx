@@ -1,0 +1,39 @@
+---
+title: Errors
+description: Error classes and HTTP status codes.
+---
+
+## When errors occur
+
+- **Action not found** — You call `evaluate("unknown:action", ctx)` and the action is not registered.
+- **Permission denied** — You explicitly throw (e.g. in a condition) or a plugin returns `{ allowed: false }` and you use `engine.evaluateOrThrow`.
+- **Validation** — Invalid request body (e.g. missing `action` in HTTP evaluate).
+
+## Error classes
+
+| Error | Code | HTTP Status | When |
+|-------|------|-------------|------|
+| `ActionNotFoundError` | `ACTION_NOT_FOUND` | 404 | Action not registered |
+| `PermissionDeniedError` | `FORBIDDEN` | 403 | Evaluation returned `allowed: false` |
+| `PermissionValidationError` | `VALIDATION_ERROR` | 400 | Invalid input (body, params) |
+
+## Type guard
+
+Use `isPermissionError` to safely handle permission errors:
+
+```ts
+import { isPermissionError } from "@better-permission/errors";
+
+try {
+  await engine.evaluate("unknown", {});
+} catch (err) {
+  if (isPermissionError(err)) {
+    console.log(err.code, err.statusCode);
+  }
+}
+```
+
+## evaluate vs evaluateOrThrow
+
+- **evaluate** — Returns `{ allowed: boolean, reason?, detail? }`. Never throws for denied.
+- **evaluateOrThrow** — Returns the result if allowed; throws `PermissionDeniedError` if denied. Use when you want exceptions for denied cases.

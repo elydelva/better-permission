@@ -1,0 +1,35 @@
+---
+title: Architecture
+description: Core architecture and design.
+---
+
+## Evaluation flow
+
+1. **Request** hits the handler (Express, Hono, Next).
+2. **Handler** calls `getAuthContext(req)` to build `PermissionContext` (user, roles, etc.).
+3. **Dispatch** routes the request to the correct handler (evaluate, actions list, devtools).
+4. **POST /permissions/evaluate** — Handler merges body `context` with auth context, then calls `engine.evaluate(action, context)`.
+5. **Plugins** — Hooks run first (e.g. hierarchy expands roles). Evaluators run by priority; first non-null result short-circuits.
+6. **Core condition** — If no evaluator returned a result, the action's condition runs.
+7. **Response** — `{ allowed, reason?, detail? }` returned to client.
+
+## Package structure
+
+| Package | Purpose |
+|---------|---------|
+| `@better-permission/core` | Engine, evaluate, addAction, route definitions |
+| `@better-permission/types` | PermissionContext, EvaluationResult, store interfaces |
+| `@better-permission/errors` | ActionNotFoundError, PermissionDeniedError, isPermissionError |
+| `@better-permission/handler-express` | Express middleware and routes |
+| `@better-permission/handler-hono` | Hono routes |
+| `@better-permission/handler-next` | Next.js API route handler |
+| `@better-permission/adapter-memory` | In-memory WhitelistStore |
+| `@better-permission/adapter-drizzle` | Drizzle WhitelistStore |
+| `@better-permission/plugin-*` | Role, whitelist, scope, hierarchy, rate-limit, etc. |
+| `@better-permission/client` | HTTP client for the permissions API |
+
+## Design principles
+
+- **Interface-first** — Core defines contracts (WhitelistStore, etc.); adapters implement them.
+- **Plugin composition** — Multiple plugins can apply to the same action; they compose.
+- **Framework-agnostic** — Core has no framework deps; handlers bridge to Express, Hono, Next.

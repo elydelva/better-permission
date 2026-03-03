@@ -1,0 +1,84 @@
+---
+title: Express
+description: Mount better-permission on Express.
+---
+
+## When to use
+
+Use the Express handler when your app is built with **Express**. The handler is a middleware that handles all routes under the base path (`/api/permissions/*`).
+
+## Installation
+
+```bash
+bun add @better-permission/core @better-permission/handler-express
+```
+
+## Setup
+
+1. Create the engine (see [Installation](/docs/installation)).
+2. Mount the handler with `app.use()`. The handler must receive JSON bodies, so ensure `express.json()` is applied before it.
+
+```ts
+import express from "express";
+import { permissionEngine } from "@/lib/permissions";
+import { createExpressHandler } from "@better-permission/handler-express";
+
+const app = express();
+app.use(express.json());
+
+app.use("/api", createExpressHandler(permissionEngine, {
+  basePath: "/api",
+  getAuthContext: (req) => req.user ? { user: req.user } : null,
+  requireAuth: true,
+}));
+```
+
+**basePath**: The handler expects requests at `{basePath}/permissions/actions` and `{basePath}/permissions/evaluate`. With `basePath: "/api"`, the full paths are `/api/permissions/actions` and `/api/permissions/evaluate`.
+
+## getAuthContext
+
+The callback receives `req: Request` (Express request). The user is usually set by an auth middleware that runs before the permission handler.
+
+<CodeBlockTabs defaultValue="session">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="session">Session</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="jwt">JWT</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="session">
+
+```ts
+// With express-session, passport, or similar
+getAuthContext: (req) =>
+  req.user ? { user: { id: req.user.id, roles: req.user.roles ?? [] } } : null,
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="jwt">
+
+```ts
+// With passport-jwt or custom JWT middleware that sets req.user
+getAuthContext: (req) =>
+  req.user ? { user: { id: req.user.sub, roles: req.user.roles ?? [] } } : null,
+```
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+**Order matters**: Your auth middleware must run before the permission handler. Mount it earlier in the middleware chain.
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `basePath` | `string` | Path prefix to strip before routing (e.g. `/api`) |
+| `getAuthContext` | `(req: Request) => PermissionContext \| null` | Extract context from request. Return `null` when unauthenticated. |
+| `requireAuth` | `boolean` | If `true`, return 401 when `getAuthContext` returns `null` |
+
+## Routes exposed
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `{basePath}/permissions/actions` | List registered actions |
+| `POST` | `{basePath}/permissions/evaluate` | Evaluate an action |
+
+Plugins (e.g. devtools) can add more routes. See [Plugins](/docs/plugins).

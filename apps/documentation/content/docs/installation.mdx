@@ -1,0 +1,160 @@
+---
+title: Installation
+description: Install the core package and handler for your stack.
+icon: Download
+---
+
+## Prerequisites
+
+- **Bun** (recommended), Node.js 18+, or compatible runtime
+- An existing app with Express, Hono, or Next.js
+
+## Step 1: Install packages
+
+Install the core and the handler for your framework. The handler exposes the HTTP API (`GET /permissions/actions`, `POST /permissions/evaluate`).
+
+<CodeBlockTabs defaultValue="hono">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="hono">Hono</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="express">Express</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="next">Next.js</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="hono">
+
+```bash
+bun add @better-permission/core @better-permission/handler-hono
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="express">
+
+```bash
+bun add @better-permission/core @better-permission/handler-express
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="next">
+
+```bash
+bun add @better-permission/core @better-permission/handler-next
+```
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## Step 2: Create the engine
+
+Create the permission engine in a shared module (e.g. `lib/permissions.ts`). This file will be imported by your handler and by any server-side code that needs to evaluate permissions directly.
+
+```ts title="lib/permissions.ts"
+import { betterPermission } from "@better-permission/core";
+
+export const permissionEngine = betterPermission({
+  actions: {
+    "user:delete": (ctx) => ({
+      allowed: ctx.user?.roles?.includes("admin") ?? false,
+      reason: ctx.user?.roles?.includes("admin") ? "admin" : "forbidden",
+    }),
+    "user:read": () => ({ allowed: true, reason: "public" }),
+  },
+});
+```
+
+**Important**: The engine is stateless. You can create it once and reuse it. Add plugins (role, whitelist, etc.) as you need them — see [Plugins](/docs/plugins).
+
+## Step 3: Mount the handler
+
+Mount the handler so that HTTP requests to `/api/permissions/*` are routed to the engine. The handler:
+- Parses the request body
+- Calls `getAuthContext` to inject user/roles from your auth layer
+- Merges body context with auth context
+- Dispatches to the engine and returns the result
+
+<CodeBlockTabs defaultValue="hono">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="hono">Hono</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="express">Express</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="next">Next.js</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="hono">
+
+```ts title="app.ts"
+import { Hono } from "hono";
+import { permissionEngine } from "@/lib/permissions";
+import { createHonoHandler } from "@better-permission/handler-hono";
+
+const app = new Hono();
+
+// Mount under /api — requests to /api/permissions/actions and /api/permissions/evaluate
+app.all("/api/*", createHonoHandler(permissionEngine, {
+  basePath: "/api",
+  getAuthContext: (c) => ({
+    user: {
+      id: c.get("user")?.id ?? "",
+      roles: c.get("user")?.roles ?? [],
+    },
+  }),
+}));
+```
+
+**Note**: `c` is the Hono context. Use `c.get("user")` if a middleware sets the user. See [Hono](/docs/hono) for details.
+
+  </CodeBlockTab>
+  <CodeBlockTab value="express">
+
+```ts title="app.ts"
+import express from "express";
+import { permissionEngine } from "@/lib/permissions";
+import { createExpressHandler } from "@better-permission/handler-express";
+
+const app = express();
+app.use(express.json());
+
+// Mount under /api
+app.use("/api", createExpressHandler(permissionEngine, {
+  basePath: "/api",
+  getAuthContext: (req) =>
+    req.user ? { user: { id: req.user.id, roles: req.user.roles ?? [] } } : null,
+}));
+```
+
+**Note**: `req.user` is typically set by an auth middleware (passport, custom JWT, etc.). See [Express](/docs/express) for details.
+
+  </CodeBlockTab>
+  <CodeBlockTab value="next">
+
+```ts title="app/api/permissions/[[...slug]]/route.ts"
+import { permissionEngine } from "@/lib/permissions";
+import { createNextHandler } from "@better-permission/handler-next";
+
+const handler = createNextHandler(permissionEngine, {
+  basePath: "/api",
+  getAuthContext: (req) => ({
+    user: {
+      id: req.headers.get("x-user-id") ?? "",
+      roles: req.headers.get("x-user-roles")?.split(",") ?? [],
+    },
+  }),
+});
+
+export const GET = handler.GET;
+export const POST = handler.POST;
+```
+
+**Note**: Create a catch-all route at `app/api/permissions/[[...slug]]/route.ts`. The `basePath` must match the prefix before `/permissions`. See [Next.js](/docs/next) for cookies, auth header, etc.
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## Step 4: Verify
+
+After mounting, you should have:
+
+- `GET /api/permissions/actions` — returns `{ actions: ["user:delete", "user:read"] }`
+- `POST /api/permissions/evaluate` — body `{ action: "user:delete", context: {} }` returns `{ allowed: true, reason: "admin" }` (if your auth context has an admin user)
+
+## Next steps
+
+- [Basic Usage](/docs/basic-usage) — Evaluate permissions programmatically
+- [Context](/docs/context) — Understand `getAuthContext` and context merging
+- [Plugins](/docs/plugins) — Add role-based, whitelist, ownership, etc.

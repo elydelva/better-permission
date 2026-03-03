@@ -1,0 +1,70 @@
+---
+title: Scope Plugin
+description: Scope-based permissions within org/tenant.
+---
+
+## When to use
+
+Use the scope plugin when:
+- **Multi-tenant** — Permissions depend on org/tenant (e.g. user is admin in org A but not B)
+- **Scoped roles** — User has role X **in scope Y** (e.g. `admin` in `org-a`)
+- **Context-aware** — Same action allowed in one scope, denied in another
+
+**Example**: User can `org:admin` only in orgs where they have the `admin` role.
+
+## How it works
+
+1. You define rules: `{ action, scope, roles }` — user needs one of the roles in that scope.
+2. At evaluation, the plugin checks `context.scope` and `context.user.roles`.
+3. If action + scope match and user has one of the roles → allows.
+4. If `context.scope` is absent → returns `null` (continues to next evaluator).
+5. Otherwise → returns `null`.
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-scope
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createScopePlugin } from "@better-permission/plugin-scope";
+
+const engine = betterPermission({
+  actions: { "org:admin": () => ({ allowed: false }) },
+  plugins: [
+    createScopePlugin([
+      { action: "org:admin", scope: "org-a", roles: ["admin"] },
+      { action: "org:admin", scope: "org-b", roles: ["admin", "owner"] },
+    ]),
+  ],
+});
+
+// Pass scope in context (from route param, header, or session)
+await engine.evaluate("org:admin", {
+  user: { id: "u1", roles: ["admin"] },
+  scope: "org-a",
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `rules` | ScopeRule[] | `{ action, scope, roles }[]` — user needs one of the roles in that scope |
+
+## Passing scope in HTTP requests
+
+When using the handler (Express, Hono, Next), pass `scope` in the request body or as a query param. The handler merges it into the context. Example:
+
+```ts
+// POST /api/permissions/evaluate
+{ "action": "org:admin", "context": { "user": {...}, "scope": "org-a" } }
+```
+
+## Next steps
+
+- [Context](/docs/context) — How context is built and merged
+- [plugin-hierarchy](/docs/plugins/hierarchy) — Combine with role hierarchy

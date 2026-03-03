@@ -1,0 +1,43 @@
+---
+title: Comparison
+description: How better-permission compares to building from scratch and third-party solutions.
+icon: Scale
+---
+
+## vs. Building from Scratch
+
+| Aspect | From Scratch | better-permission |
+|--------|--------------|-------------------|
+| **Evaluation** | Implement role, ownership, delegation logic in each route | Built-in plugin-based evaluators with priority |
+| **Storage** | Lock-in to one DB | Adapter pattern — memory for dev, Drizzle for prod |
+| **Framework** | Coupled to one stack | Handler per framework (Next, Express, Hono) |
+| **Context** | Manual injection in every route | getAuthContext in handler, merged with request body |
+| **Plugins** | Custom logic per app | Role, whitelist, scope, hierarchy, rate-limit, audit, etc. |
+
+## vs. Third-Party Permission SaaS (Auth0, Permit.io, etc.)
+
+| Aspect | Third-Party SaaS | better-permission |
+|--------|------------------|-------------------|
+| **Ownership** | Your data lives in their infra | Your DB, your rules |
+| **Customization** | Limited by their API | Full control — plugins, custom conditions |
+| **Cost** | Per-seat / MAU pricing | Free, self-hosted |
+| **Vendor lock-in** | High | None — pure interfaces, swap adapters |
+| **Offline** | Requires network | Works with in-memory adapter |
+
+## vs. Simple Role Checks
+
+| Aspect | Manual role checks | better-permission |
+|--------|--------------------|-------------------|
+| **Per-action** | if/else in each route | Declarative actions + conditions |
+| **Composition** | Duplicated logic | Plugins compose (role + ownership + whitelist) |
+| **Audit** | None | Plugin-based audit log |
+| **Testing** | Mock per route | plugin-testing helpers |
+
+## Philosophy alignment
+
+**better-permission** follows the same design principles as **Better Auth** and **better-conversations**:
+
+- **Interface-first** — Core defines contracts; adapters implement them.
+- **Zero vendor** — No external service required.
+- **Framework-agnostic** — Works with any HTTP-based backend.
+- **Type-safe** — End-to-end TypeScript with inferred context types.

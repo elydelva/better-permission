@@ -1,0 +1,42 @@
+{
+  "name": "@better-permission/handler-hono",
+  "version": "0.0.2",
+  "description": "Hono handler for better-permission",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elydelva/better-permission",
+    "directory": "packages/handler-hono"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@better-agnostic/handler-hono": "^0.0.3",
+    "@better-permission/core": "workspace:*",
+    "@better-permission/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "hono": ">=4.0.0"
+  },
+  "devDependencies": {
+    "hono": "^4.6.0",
+    "typescript": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

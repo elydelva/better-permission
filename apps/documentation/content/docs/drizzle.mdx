@@ -1,0 +1,58 @@
+---
+title: Drizzle Adapter
+description: Drizzle ORM WhitelistStore — PostgreSQL and SQLite.
+---
+
+## When to use
+
+Use the Drizzle adapter when:
+- **Production** — Persist whitelist entries in your database
+- **Multi-instance** — Data shared across server instances
+- **Already using Drizzle** — Same DB, same migrations
+
+## Installation
+
+```bash
+bun add @better-permission/adapter-drizzle @better-permission/plugin-whitelist drizzle-orm
+```
+
+## Setup
+
+1. Create your Drizzle instance (PostgreSQL, SQLite, etc.).
+2. Create the whitelist table using `createWhitelistTable(prefix)`.
+3. Create the store with `createDrizzleWhitelistStore(db, { tablePrefix })`.
+4. Pass the store to the whitelist plugin.
+
+```ts
+import { drizzle } from "drizzle-orm/bun-sqlite";
+import { createDrizzleWhitelistStore, createWhitelistTable } from "@better-permission/adapter-drizzle";
+import { createWhitelistPlugin } from "@better-permission/plugin-whitelist";
+
+const db = drizzle(/* ... */);
+
+// Add table to your schema (or run migration)
+const whitelistTable = createWhitelistTable("bp_");
+
+const store = createDrizzleWhitelistStore(db, { tablePrefix: "bp_" });
+
+const engine = betterPermission({
+  actions: { /* ... */ },
+  plugins: [createWhitelistPlugin({ store })],
+});
+```
+
+## Schema
+
+`createWhitelistTable(prefix)` returns a Drizzle table definition. Columns:
+
+| Column | Type | Description |
+|--------|------|-------------|
+| `userId` | text | User ID |
+| `action` | text | Action key |
+| Unique | `(userId, action)` | One entry per user per action |
+
+Use the prefix (e.g. `bp_`) to avoid collisions with your other tables. The table name will be `{prefix}whitelist` (e.g. `bp_whitelist`).
+
+## Migrations
+
+Include the whitelist table in your Drizzle migrations. The adapter does not run migrations automatically — you manage your schema.

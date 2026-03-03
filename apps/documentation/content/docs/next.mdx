@@ -1,0 +1,105 @@
+---
+title: Next.js
+description: Mount better-permission on Next.js App Router.
+---
+
+## When to use
+
+Use the Next.js handler when your app uses **Next.js App Router**. The handler returns route handlers (`GET`, `POST`) that you export from a catch-all route file.
+
+## Installation
+
+```bash
+bun add @better-permission/core @better-permission/handler-next
+```
+
+## Setup
+
+1. Create the engine in `lib/permissions.ts` (see [Installation](/docs/installation)).
+2. Create a catch-all route at `app/api/permissions/[[...slug]]/route.ts`. The `[[...slug]]` captures all paths under `/api/permissions/` (e.g. `/api/permissions/actions`, `/api/permissions/evaluate`).
+3. Export `GET` and `POST` from the handler.
+
+```ts title="app/api/permissions/[[...slug]]/route.ts"
+import { permissionEngine } from "@/lib/permissions";
+import { createNextHandler } from "@better-permission/handler-next";
+
+const handler = createNextHandler(permissionEngine, {
+  basePath: "/api",
+  getAuthContext: (req) => {
+    const userId = req.headers.get("x-user-id");
+    const roles = req.headers.get("x-user-roles")?.split(",") ?? [];
+    return userId ? { user: { id: userId, roles } } : null;
+  },
+  requireAuth: true,
+});
+
+export const GET = handler.GET;
+export const POST = handler.POST;
+```
+
+**basePath**: Must match the path prefix before `/permissions`. With the route at `app/api/permissions/[[...slug]]`, the full path is `/api/permissions/...`, so `basePath: "/api"` is correct.
+
+## getAuthContext with NextRequest
+
+The callback receives `req: NextRequest`. You can use `req.cookies`, `req.headers`, or async helpers like `cookies()` and `headers()` from `next/headers` (in that case, make `getAuthContext` async).
+
+<CodeBlockTabs defaultValue="cookies">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="cookies">Cookies</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="headers">Headers</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="auth">Auth header</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="cookies">
+
+```ts
+getAuthContext: async (req) => {
+  const session = req.cookies.get("session")?.value;
+  if (!session) return null;
+  const user = await validateSession(session);
+  return { user: { id: user.id, roles: user.roles } };
+};
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="headers">
+
+```ts
+getAuthContext: (req) => {
+  const userId = req.headers.get("x-user-id");
+  const roles = req.headers.get("x-user-roles")?.split(",") ?? [];
+  return userId ? { user: { id: userId, roles } } : null;
+};
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="auth">
+
+```ts
+getAuthContext: async (req) => {
+  const auth = req.headers.get("Authorization");
+  if (!auth?.startsWith("Bearer ")) return null;
+  const token = auth.slice(7);
+  const payload = await verifyJwt(token);
+  return { user: { id: payload.sub, roles: payload.roles ?? [] } };
+};
+```
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `basePath` | `string` | Path prefix to strip before routing (e.g. `/api`) |
+| `getAuthContext` | `(req: NextRequest) => PermissionContext \| null \| Promise<...>` | Extract context from request. Return `null` when unauthenticated. |
+| `requireAuth` | `boolean` | If `true`, return 401 when `getAuthContext` returns `null` |
+
+## Routes exposed
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/permissions/actions` | List registered actions |
+| `POST` | `/api/permissions/evaluate` | Evaluate an action |
+
+Plugins (e.g. devtools) can add more routes. See [Plugins](/docs/plugins).

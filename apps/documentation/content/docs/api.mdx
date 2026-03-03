@@ -1,0 +1,65 @@
+---
+title: API Reference
+description: HTTP routes relative to handler base path (e.g. /permissions).
+---
+
+## Overview
+
+When you mount the better-permission handler (Express, Hono, Next), it exposes HTTP routes. The base path is configurable (e.g. `/api/permissions`). All routes are under that path.
+
+## Routes
+
+### GET /permissions/actions
+
+Returns the list of registered actions. Useful for UI (e.g. show available actions in a dropdown).
+
+**Response:**
+```json
+{ "actions": ["user:delete", "user:edit", "post:create"] }
+```
+
+### POST /permissions/evaluate
+
+Evaluate a permission for an action. The handler builds context from the request (via `getAuthContext`) and merges it with the body's `context`.
+
+**Request body:**
+```json
+{
+  "action": "user:delete",
+  "context": {
+    "user": { "id": "u1", "roles": ["admin"] },
+    "resource": { "id": "post-1", "ownerId": "u2" }
+  }
+}
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `action` | Yes | Action key (e.g. `user:delete`) |
+| `context` | No | Additional context merged with auth context. Use for `resource`, `scope`, `breakglass`, etc. |
+
+**Response (allowed):**
+```json
+{ "allowed": true, "reason": "role" }
+```
+
+**Response (denied):**
+```json
+{ "allowed": false, "reason": "forbidden", "detail": {} }
+```
+
+**Errors:**
+- `400` — Invalid body (missing `action`, invalid JSON)
+- `404` — Action not found
+
+## Devtools routes (plugin-devtools)
+
+If you use `createDevtoolsPlugin()`, additional routes are available:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/permissions/devtools/actions` | Same as `/permissions/actions` (or list from plugin) |
+| POST | `/permissions/devtools/simulate` | Evaluate all actions with given context |
+| POST | `/permissions/devtools/explain` | Evaluate one action, return result |
+
+**Security**: Disable or protect devtools routes in production.

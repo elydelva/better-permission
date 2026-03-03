@@ -1,0 +1,61 @@
+---
+title: Rate Limit Plugin
+description: Limit evaluation frequency per user/action.
+---
+
+## When to use
+
+Use the rate limit plugin when:
+- **Throttling** — Limit how often a user can perform an action (e.g. 10 exports/minute)
+- **Abuse prevention** — Prevent brute-force or spam
+- **Cost control** — Expensive actions (API calls, exports) should be rate-limited
+
+**Note**: This limits **evaluations**, not the action itself. You still need to enforce the action server-side. The plugin denies when over limit so the caller never gets to execute.
+
+## How it works
+
+1. Before allowing, the plugin checks `store.check(key, limit, windowMs)`.
+2. If over limit → returns `{ allowed: false, reason: "rate_limit" }`.
+3. If under limit → records the evaluation and continues (returns `null`).
+4. Key is `userId:action` by default; customize with `getKey`.
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-rate-limit
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import {
+  createRateLimitPlugin,
+  createInMemoryRateLimitStore,
+} from "@better-permission/plugin-rate-limit";
+
+const store = createInMemoryRateLimitStore();
+const engine = betterPermission({
+  actions: { "export:data": () => ({ allowed: false }) },
+  plugins: [
+    createRateLimitPlugin({
+      store,
+      limit: 10,
+      windowMs: 60_000,
+    }),
+  ],
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `store` | RateLimitStore | Required. `check(key, limit, windowMs)` and `record(key)` |
+| `limit` | number | Max evaluations per window (default: 100) |
+| `windowMs` | number | Window in ms (default: 60000) |
+| `getKey` | (action, ctx) => string | Custom key (default: `userId:action`) |
+
+## Production store
+
+`createInMemoryRateLimitStore` is for dev/tests. For production, implement `RateLimitStore` with Redis or your database so limits are shared across instances.

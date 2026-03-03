@@ -1,0 +1,42 @@
+---
+title: Configuration
+description: Engine configuration options.
+---
+
+## PermissionConfig
+
+```ts
+interface PermissionConfig {
+  actions: Record<string, (ctx: PermissionContext) => EvaluationResult | Promise<EvaluationResult>>;
+  plugins?: PermissionPlugin[];
+}
+```
+
+## Actions
+
+A record of action key to condition function. Each condition receives the context and returns:
+
+- `{ allowed: true, reason?: string }` — Allow
+- `{ allowed: false, reason?: string, detail?: object }` — Deny
+
+**When the condition runs**: After all plugin evaluators. If a plugin returns a non-null result (allow or deny), the condition is skipped. The condition is the "default" logic when no plugin short-circuits.
+
+**Example:**
+```ts
+actions: {
+  "user:delete": (ctx) => {
+    if (ctx.resource?.ownerId === ctx.user?.id) return { allowed: true, reason: "owner" };
+    return { allowed: false, reason: "not_owner" };
+  },
+}
+```
+
+## Plugins
+
+Plugins extend the engine with:
+- **Evaluators** — Run before the core condition, by priority. First non-null result wins.
+- **Hooks** — `onBeforeEvaluate`, `onAfterEvaluate` for context mutation or logging.
+- **Routes** — HTTP routes (e.g. devtools).
+- **Services** — e.g. `dryRun` for testing.
+
+Order in the `plugins` array does not determine evaluator order — each plugin declares its own priority. Hooks run in registration order.

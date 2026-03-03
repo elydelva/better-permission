@@ -1,0 +1,37 @@
+---
+title: Adapters
+description: Storage backends for whitelist and other plugin stores.
+---
+
+## What are adapters?
+
+**Adapters** implement store interfaces (e.g. `WhitelistStore`) that plugins need for persistence. The core has no knowledge of storage — you inject stores via plugin options when creating the engine.
+
+**When to use**: When a plugin requires a store (whitelist, rate-limit, quota, audit, etc.), you choose an adapter: in-memory for dev/tests, or Drizzle for production persistence.
+
+## How it works
+
+1. A plugin defines a store interface (e.g. `WhitelistStore` with `has`, `add`, `remove`, `list`).
+2. You create a store instance using an adapter (`createInMemoryWhitelistStore` or `createDrizzleWhitelistStore`).
+3. You pass the store to the plugin: `createWhitelistPlugin({ store })`.
+4. The plugin uses the store during evaluation. The core never touches it.
+
+## Available adapters
+
+| Adapter | Package | Store(s) | Use Case |
+|---------|---------|----------|----------|
+| [Memory](/docs/memory) | `@better-permission/adapter-memory` | WhitelistStore | Tests, development |
+| [Drizzle](/docs/drizzle) | `@better-permission/adapter-drizzle` | WhitelistStore | PostgreSQL, SQLite |
+
+**Note**: Some plugins (rate-limit, quota, breakglass, delegation) include their own in-memory store implementations. Use those for dev; implement the store interface for production persistence.
+
+## Choosing an adapter
+
+- **Development / tests**: `adapter-memory` — zero deps, volatile, no DB required.
+- **Production**: `adapter-drizzle` — persist whitelist entries in your existing DB. Use the same Drizzle instance as the rest of your app.
+
+## Next steps
+
+- [Memory](/docs/memory) — In-memory WhitelistStore
+- [Drizzle](/docs/drizzle) — Drizzle WhitelistStore
+- [Plugins](/docs/plugins) — Whitelist plugin uses WhitelistStore

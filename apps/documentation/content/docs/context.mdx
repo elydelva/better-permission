@@ -1,0 +1,120 @@
+---
+title: Evaluation Context
+description: Permission context and server-side injection — user, resource, getAuthContext.
+icon: User
+---
+
+## What is the context?
+
+The **context** is the data passed to condition functions when evaluating an action. It typically includes the **user** (id, roles), the **resource** being acted on (e.g. a post's authorId), and any custom fields (scope, tenant, etc.).
+
+The context is **never** read from the request directly by the core. It is **injected** by your handler via `getAuthContext`, and optionally merged with the request body when using the HTTP API.
+
+## PermissionContext type
+
+```ts
+interface PermissionContext {
+  user?: {
+    id: string;
+    roles?: string[];
+    groups?: string[];
+    [key: string]: unknown;
+  };
+  scope?: string;
+  [key: string]: unknown;
+}
+```
+
+You can extend it with `resource`, `scope`, `groups`, or any custom fields. The `[key: string]: unknown` allows arbitrary properties.
+
+## Where does the context come from?
+
+| Source | When | How |
+|-------|------|-----|
+| **getAuthContext** | Every request (HTTP) | Handler calls `getAuthContext(req)` and passes the result to the engine |
+| **Request body** | `POST /permissions/evaluate` | Body can include `context: { resource: { ... } }` — merged with auth |
+| **Programmatic** | `engine.evaluate(action, context)` | You pass the full context yourself |
+
+**Merging rule**: For HTTP, `mergedContext = { ...body.context, ...getAuthContext(req) }`. Auth overrides body for overlapping keys. This lets the client pass `resource` while the server provides `user` from the session.
+
+## getAuthContext by framework
+
+The callback receives the framework's request object. Use it to extract the authenticated user from your auth layer (session, JWT, etc.).
+
+<CodeBlockTabs defaultValue="hono">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="hono">Hono</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="express">Express</CodeBlockTabsTrigger>
+    <CodeBlockTabsTrigger value="next">Next.js</CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+  <CodeBlockTab value="hono">
+
+```ts
+// c = Hono Context. Middleware typically does c.set("user", user)
+createHonoHandler(engine, {
+  getAuthContext: (c) => ({
+    user: { id: c.get("user")?.id ?? "", roles: c.get("user")?.roles ?? [] },
+    resource: c.get("resource"),
+  }),
+});
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="express">
+
+```ts
+// req = Express Request. Auth middleware sets req.user
+createExpressHandler(engine, {
+  getAuthContext: (req) =>
+    req.user ? { user: { id: req.user.id, roles: req.user.roles ?? [] } } : null,
+});
+```
+
+  </CodeBlockTab>
+  <CodeBlockTab value="next">
+
+```ts
+// req = NextRequest. Use cookies(), headers(), or auth libraries
+createNextHandler(engine, {
+  getAuthContext: (req) => {
+    const userId = req.headers.get("x-user-id");
+    const roles = req.headers.get("x-user-roles")?.split(",") ?? [];
+    return userId ? { user: { id: userId, roles } } : null;
+  },
+});
+```
+
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## requireAuth
+
+When `requireAuth: true`, the handler returns **401 Unauthorized** if `getAuthContext` returns `null` or `undefined`. Use this when all permission endpoints must be authenticated.
+
+```ts
+createExpressHandler(engine, {
+  getAuthContext: (req) => req.user ? { user: req.user } : null,
+  requireAuth: true,
+});
+```
+
+## Passing resource in HTTP requests
+
+For ownership checks (e.g. "user can edit this post"), the client can pass the resource in the body:
+
+```json
+POST /permissions/evaluate
+{
+  "action": "post:edit",
+  "context": {
+    "resource": { "authorId": "u123", "id": "post-1" }
+  }
+}
+```
+
+The server's `getAuthContext` adds `user`, and the merged context has both. The condition can then check `ctx.user?.id === ctx.resource?.authorId`.
+
+## Next steps
+
+- [Express](/docs/express), [Hono](/docs/hono), [Next.js](/docs/next) — Framework-specific setup
+- [Plugins](/docs/plugins) — Ownership plugin uses `resource` for owner checks

@@ -1,0 +1,19 @@
+{
+  "title": "Plugins",
+  "pages": [
+    "index",
+    "scope",
+    "hierarchy",
+    "rate-limit",
+    "schedule",
+    "quota",
+    "group",
+    "flagging",
+    "breakglass",
+    "devtools",
+    "delegation",
+    "impersonation",
+    "audit"
+  ],
+  "defaultOpen": true
+}

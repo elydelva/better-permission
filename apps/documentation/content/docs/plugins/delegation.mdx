@@ -1,0 +1,69 @@
+---
+title: Delegation Plugin
+description: Delegate permissions — user B acts with user A's permissions.
+---
+
+## When to use
+
+Use the delegation plugin when:
+- **Acting on behalf** — User B (delegatee) performs actions with user A's (delegator) permissions
+- **Temporary delegation** — Admin delegates "user:delete" to support for 1 hour
+- **Audit** — Store records who delegated what to whom and when it expires
+
+**Example**: Support agent needs to delete a user's account. Admin delegates `user:delete` to the agent for 1 hour. Agent calls evaluate with their own user ID; plugin swaps context to delegator and allows.
+
+## How it works
+
+1. Uses `onBeforeEvaluate` hook to run before evaluators.
+2. Checks `store.getDelegation(delegateeId, action)` — is there an active delegation?
+3. If yes → swaps `context.user` to the delegator's user (via `getDelegatorUser`) and sets `context.delegatedBy` to delegatee ID.
+4. Evaluation continues with delegator's permissions.
+5. If no delegation → continues with original user.
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-delegation @better-permission/plugin-role
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import {
+  createDelegationPlugin,
+  createInMemoryDelegationStore,
+} from "@better-permission/plugin-delegation";
+import { createRolePlugin } from "@better-permission/plugin-role";
+
+const store = createInMemoryDelegationStore();
+await store.add("delegatee", "user:delete", "delegator", new Date(Date.now() + 3600000));
+
+const engine = betterPermission({
+  actions: { "user:delete": () => ({ allowed: false }) },
+  plugins: [
+    createDelegationPlugin({
+      store,
+      getDelegatorUser: async (id) => ({ id, roles: ["admin"] }),
+    }),
+    createRolePlugin({ "user:delete": ["admin"] }),
+  ],
+});
+
+// delegatee acts with delegator's permissions
+await engine.evaluate("user:delete", {
+  user: { id: "delegatee", roles: ["user"] },
+});
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `store` | DelegationStore | `getDelegation(delegateeId, action)` |
+| `getUserId` | (ctx) => string | Default: ctx.user.id |
+| `getDelegatorUser` | (delegatorId) => User \| Promise&lt;User&gt; | Resolve delegator's user (roles, etc.) |
+
+## Store.add signature
+
+`store.add(delegateeId, action, delegatorId, expiresAt)` — Creates a delegation. When delegatee evaluates `action`, they act as delegator until `expiresAt`.

@@ -1,0 +1,37 @@
+{
+  "name": "@better-permission/plugin-scope",
+  "version": "0.0.2",
+  "description": "Scope-based permission plugin for better-permission",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elydelva/better-permission",
+    "directory": "packages/plugin-scope"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@better-permission/core": "workspace:*",
+    "@better-permission/types": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

@@ -1,0 +1,72 @@
+---
+title: Devtools Plugin
+description: Routes for simulating and explaining permissions.
+---
+
+## When to use
+
+Use the devtools plugin when:
+- **Debugging** — Understand why a permission was allowed or denied
+- **UI previews** — Show users what they can/cannot do before they try
+- **Testing** — Simulate different contexts without hitting real endpoints
+
+**Security**: Disable or protect these routes in production. They expose action names and evaluation results.
+
+## How it works
+
+The plugin adds HTTP routes to the handler:
+- `GET /permissions/devtools/actions` — List all registered actions
+- `POST /permissions/devtools/simulate` — Evaluate all actions with a given context
+- `POST /permissions/devtools/explain` — Evaluate one action and get the result
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-devtools
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import { createDevtoolsPlugin } from "@better-permission/plugin-devtools";
+
+const engine = betterPermission({
+  actions: { "user:read": () => ({ allowed: true }) },
+  plugins: [createDevtoolsPlugin()],
+});
+```
+
+## Routes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/permissions/devtools/actions` | List all registered actions |
+| POST | `/permissions/devtools/simulate` | Body `{ context }` → `Record<action, EvaluationResult>` |
+| POST | `/permissions/devtools/explain` | Body `{ action, context }` → `{ result }` |
+
+## simulate
+
+Evaluates **all** registered actions with the given context. Useful for debugging and UI previews.
+
+```bash
+curl -X POST http://localhost:3000/api/permissions/devtools/simulate \
+  -H "Content-Type: application/json" \
+  -d '{"context":{"user":{"id":"u1","roles":["admin"]}}}'
+```
+
+Response: `{ "user:read": { allowed: true }, "user:delete": { allowed: true }, ... }`
+
+## explain
+
+Evaluates **one** action with the given context. Use when you need the result for a single action.
+
+```bash
+curl -X POST http://localhost:3000/api/permissions/devtools/explain \
+  -H "Content-Type: application/json" \
+  -d '{"action":"user:delete","context":{"user":{"id":"u1","roles":["user"]}}}'
+```
+
+## Base path
+
+If your handler uses a base path (e.g. `/api/permissions`), the devtools routes are under that path: `/api/permissions/devtools/actions`, etc.

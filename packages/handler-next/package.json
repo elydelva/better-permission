@@ -1,0 +1,42 @@
+{
+  "name": "@better-permission/handler-next",
+  "version": "0.0.2",
+  "description": "Next.js handler for better-permission",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elydelva/better-permission",
+    "directory": "packages/handler-next"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@better-agnostic/handler-next": "^0.0.3",
+    "@better-permission/core": "workspace:*",
+    "@better-permission/types": "workspace:*"
+  },
+  "peerDependencies": {
+    "next": ">=14.0.0"
+  },
+  "devDependencies": {
+    "next": "^15.0.0",
+    "typescript": "catalog:"
+  },
+  "files": [
+    "dist"
+  ]
+}

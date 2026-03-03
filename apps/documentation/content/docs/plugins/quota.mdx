@@ -1,0 +1,62 @@
+---
+title: Quota Plugin
+description: Usage quota per period (e.g. 100 exports/month).
+---
+
+## When to use
+
+Use the quota plugin when:
+- **Usage limits** — User can do X exports per month, Y API calls per day
+- **Tiered plans** — Free tier: 10/month; Pro: 100/month
+- **Consumption tracking** — Track usage and deny when over quota
+
+**Difference from rate-limit**: Rate-limit limits **frequency** (e.g. 10/minute). Quota limits **total** per period (e.g. 100/month).
+
+## How it works
+
+1. Before allowing, the plugin checks `store.getUsage(userId, action, periodKey)`.
+2. If usage >= max → `{ allowed: false, reason: "quota", detail: { used, max } }`.
+3. If under quota → continues (returns `null`).
+4. **Important**: The plugin does **not** auto-increment. After the user performs the action, you must call `store.increment(userId, action, periodKey)`.
+
+## Installation
+
+```bash
+bun add @better-permission/plugin-quota
+```
+
+## Usage
+
+```ts
+import { betterPermission } from "@better-permission/core";
+import {
+  createQuotaPlugin,
+  createInMemoryQuotaStore,
+} from "@better-permission/plugin-quota";
+
+const store = createInMemoryQuotaStore();
+const engine = betterPermission({
+  actions: { "export:data": () => ({ allowed: false }) },
+  plugins: [
+    createQuotaPlugin({
+      store,
+      rules: [{ action: "export:data", max: 10, period: "month" }],
+    }),
+  ],
+});
+
+// After the user actually performs the export, increment:
+await store.increment("u1", "export:data", "2025-03");
+```
+
+## Options
+
+| Option | Type | Description |
+|--------|------|-------------|
+| `store` | QuotaStore | `getUsage`, `increment` |
+| `rules` | QuotaRule[] | `{ action, max, period }` — period: "day", "month", or "year" |
+| `getUserId` | (ctx) => string \| null | Default: ctx.user.id |
+
+## Increment timing
+
+Call `store.increment()` **after** the action is successfully performed. If you increment before and the action fails, the user loses quota. If you never increment, the quota is never enforced.

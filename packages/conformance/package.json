@@ -1,0 +1,17 @@
+{
+  "name": "@better-permission/conformance",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@better-permission/adapter-memory": "workspace:*",
+    "@better-permission/types": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}
