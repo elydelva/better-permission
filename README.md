@@ -1,6 +1,6 @@
 # better-permission
 
-A **headless, pure TypeScript** permission engine. Define actions with condition functions, inject context server-side via handlers, and extend with plugins (role, whitelist, ownership, audit, etc.). Same philosophy as better-auth — interface-first.
+A **headless, pure TypeScript** permission engine. Define actions with condition functions, inject context server-side via handlers, and extend with plugins (role, whitelist, ownership, audit, etc.). Same philosophy as better-auth — but for permissions.
 
 ## Install
 
